@@ -21,6 +21,10 @@ vermilion:
   profile dialog (Esc, backdrop click, focus returned on close).
 - **FAQ** (`#faq`) — an accordion of the questions students and schools ask.
 - **Contact** (`#contact`) — email, Instagram and footer.
+- **Privacy** (`privacy/`) and **Cookie policy** (`cookies/`) — what the site
+  actually collects (very little), what the single admin cookie does, and how to
+  ask us to correct or delete anything. Both are linked from every footer; the
+  copy lives in `src/lib/legal.ts` and the layout in `src/pages/Legal.tsx`.
 
 ## Run it
 
@@ -76,4 +80,43 @@ in `ADMIN_PASSWORD`.
   the R2 bucket bound as `FILES`. Without those bindings the site renders the
   content it ships with and the admin cannot save.
 - Change `ADMIN_EMAIL` to point the admin at a different address.
-- 
+- Session cookies are signed with `ADMIN_SESSION_SECRET`, which falls back to
+  `ADMIN_PASSWORD`. There is no built-in default secret: sign-in returns 503
+  rather than issue a cookie anyone could forge.
+- The page is hidden in practice: nothing links to `/admin`, `public/robots.txt`
+  disallows it, the Worker sends `noindex` and `no-store`, and the editor shows
+  nothing but a sign-in form — every API behind it answers 401 without the
+  session cookie.
+
+## Safety, limits and caching
+
+Everything that can be limited is, and the limits live in `src/worker/index.ts`.
+
+- **Rate limits.** Sign-in allows 5 attempts per 15 minutes per IP, content saves
+  30 per 10 minutes, uploads 15 per hour plus a daily ceiling
+  (`UPLOADS_PER_DAY`, default 40). Counters are stored in D1 so they hold across
+  Workers isolates, and fall back to a per-isolate counter if D1 is not bound. A
+  blocked caller gets `429` with `retry-after`.
+- **Upload limits.** 4 MB per photo, JPEG/PNG/WebP/AVIF only, verified from the
+  file's first bytes so a renamed page cannot be stored as an image. The admin
+  page downscales to 1400 px and re-encodes to WebP at quality 0.82 before
+  uploading, which usually cuts a phone photo by 60–90%.
+- **Caching.** `/api/content` is cached in the isolate for 30 seconds and sent
+  with an ETag plus `stale-while-revalidate`, so repeat views never touch D1;
+  saving drops the cache immediately. Portraits are cached as immutable.
+- **Query shape.** The schema is created once per isolate, a read is one
+  `SELECT`, and the seed write happens only when the row is missing.
+- **Errors and timeouts.** All browser calls go through `src/lib/api.ts`, which
+  aborts after 12 seconds (60 for uploads) and turns failures into sentences a
+  person can act on. The Worker logs the real error and returns a generic `500`,
+  and the admin separates "session expired" from "server unreachable" with a
+  retry button.
+- **Headers.** `nosniff`, `DENY` framing, a referrer policy and a permissions
+  policy on every response; `no-store` and `noindex` on admin responses; uploaded
+  media served with `default-src 'none'; sandbox`.
+- **Secrets.** `.dev.vars` and `.env*` are git-ignored, the build strips env
+  files from `dist`, and `scripts/postbuild.mjs` fails the build if an API key,
+  token, private key or env assignment ever reaches the output. No third-party
+  API is called from this project, so there is no metered spend to cap — the only
+  running costs are Cloudflare's Worker/D1/R2 usage, which the rate limits and
+  the daily upload ceiling bound.

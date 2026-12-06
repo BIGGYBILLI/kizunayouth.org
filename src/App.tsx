@@ -2,8 +2,10 @@ import { MotionConfig } from 'motion/react'
 import { useEffect } from 'react'
 
 import { Nav } from './components/Nav'
+import { COOKIES_PAGE, PRIVACY_PAGE } from './lib/legal'
 import { currentRoute, titleFor } from './lib/router'
 import { Home } from './pages/Home'
+import { Legal } from './pages/Legal'
 import { ServicesPage } from './pages/Services'
 import { WorkshopPage } from './pages/Workshop'
 
@@ -31,7 +33,17 @@ export function App() {
       </a>
       <Nav />
       <main id="main">
-        {route === 'services' ? <ServicesPage /> : route === 'workshop' ? <WorkshopPage /> : <Home />}
+        {route === 'services' ? (
+          <ServicesPage />
+        ) : route === 'workshop' ? (
+          <WorkshopPage />
+        ) : route === 'privacy' ? (
+          <Legal page={PRIVACY_PAGE} />
+        ) : route === 'cookies' ? (
+          <Legal page={COOKIES_PAGE} />
+        ) : (
+          <Home />
+        )}
       </main>
     </MotionConfig>
   )

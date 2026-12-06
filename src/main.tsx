@@ -6,7 +6,8 @@ import { ContentProvider } from './lib/content'
 import { Admin } from './pages/Admin'
 import './styles.css'
 
-const isAdmin = window.location.pathname.replace(/\/+$/, '') === '/admin'
+// Works both at `/admin` and under the GitHub Pages base (`/<repo>/admin`).
+const isAdmin = /(^|\/)admin\/?$/.test(window.location.pathname)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

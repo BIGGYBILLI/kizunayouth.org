@@ -508,6 +508,11 @@ function Contact() {
             <a href="#contact" className="text-sm text-washi/60 transition-colors hover:text-washi">
               Contact
             </a>
+            {FOOTER.legalLinks.map((link) => (
+              <a key={link.href} href={link.href} className="text-sm text-washi/60 transition-colors hover:text-washi">
+                {link.label}
+              </a>
+            ))}
           </nav>
 
           <p className="text-xs text-washi/35 md:text-right">

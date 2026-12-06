@@ -306,6 +306,10 @@ export const FOOTER = {
       ],
     },
   ],
+  legalLinks: [
+    { label: 'Privacy policy', href: pageHref('privacy/') },
+    { label: 'Cookie policy', href: pageHref('cookies/') },
+  ],
   legal: `© ${new Date().getFullYear()} Kizuna Youth Project`,
 }
 

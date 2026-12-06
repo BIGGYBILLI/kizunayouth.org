@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /api/
+
+# The admin editor is private: it signs in with a password, is excluded from
+# search results with a noindex header, and is never linked from the site.

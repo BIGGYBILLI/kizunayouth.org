@@ -226,6 +226,12 @@ export function TeamGrid() {
         ))}
       </ul>
 
+      {members.length === 0 && (
+        <p className="mt-14 rounded-[var(--radius-frame)] border border-dashed border-line-strong p-6 text-sm leading-relaxed text-muted">
+          Team profiles are being written. In the meantime, write to us and we will introduce ourselves personally.
+        </p>
+      )}
+
       <AnimatePresence>{open && <ProfileDialog key={open.id} member={open} onClose={close} />}</AnimatePresence>
     </>
   )

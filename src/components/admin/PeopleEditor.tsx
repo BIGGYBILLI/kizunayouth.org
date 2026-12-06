@@ -1,17 +1,22 @@
 import { useRef, useState } from 'react'
 
+import { uploadFile } from '../../lib/api'
 import { emptyPerson, toParagraphs, type Person } from '../../lib/contentTypes'
 import { titleToJapanese } from '../../lib/kanji'
 import { Button, Label, TextArea, TextInput } from './Fields'
 
+/** Anything bigger than this is refused before we spend memory decoding it. */
+const MAX_SOURCE_BYTES = 20 * 1024 * 1024
+
 /** Downscales and re-encodes a chosen photo before it leaves the browser, so
- *  uploads stay small without losing on-screen quality. */
+ *  uploads arrive at a fraction of the original size (usually 60–90% smaller)
+ *  without losing on-screen quality. */
 async function prepareImage(file: File): Promise<Blob> {
   if (!file.type.startsWith('image/')) return file
   try {
     const bitmap = await createImageBitmap(file)
     const longest = Math.max(bitmap.width, bitmap.height)
-    const scale = Math.min(1, 1500 / longest)
+    const scale = Math.min(1, 1400 / longest)
     const width = Math.round(bitmap.width * scale)
     const height = Math.round(bitmap.height * scale)
     const canvas = document.createElement('canvas')
@@ -20,8 +25,9 @@ async function prepareImage(file: File): Promise<Blob> {
     const context = canvas.getContext('2d')
     if (!context) return file
     context.drawImage(bitmap, 0, 0, width, height)
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', 0.9))
-    return blob ?? file
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', 0.82))
+    // Keep the original only if re-encoding somehow made it bigger.
+    return blob && blob.size < file.size ? blob : file
   } catch {
     return file
   }
@@ -61,23 +67,20 @@ function PersonCard({
 
   async function upload(file: File | undefined) {
     if (!file) return
+    if (file.size > MAX_SOURCE_BYTES) {
+      setError('That image is over 20 MB. Please choose a smaller one.')
+      return
+    }
     setBusy(true)
     setError(null)
-    try {
-      const body = new FormData()
-      body.append('file', await prepareImage(file))
-      const res = await fetch('/api/admin/upload', { method: 'POST', body })
-      const data = (await res.json().catch(() => ({}))) as { url?: string; error?: string }
-      if (!res.ok || !data.url) {
-        setError(data.error ?? 'The photo could not be uploaded.')
-        return
-      }
-      onChange({ photo: data.url })
-    } catch {
-      setError('The photo could not be uploaded. Check your connection.')
-    } finally {
-      setBusy(false)
+    const prepared = await prepareImage(file)
+    const result = await uploadFile<{ url?: string }>('/api/admin/upload', prepared)
+    setBusy(false)
+    if (!result.ok || !result.data.url) {
+      setError(result.ok ? 'The photo could not be uploaded.' : result.error)
+      return
     }
+    onChange({ photo: result.data.url })
   }
 
   return (

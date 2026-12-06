@@ -1,9 +1,11 @@
-export type Route = 'home' | 'services' | 'workshop'
+export type Route = 'home' | 'services' | 'workshop' | 'privacy' | 'cookies'
 
 const TITLES: Record<Route, string> = {
   home: 'Kizuna Youth Project — Guiding students to Japan',
   services: 'Student Services — Kizuna Youth Project',
   workshop: 'Free Japan Workshops for Schools — Kizuna Youth Project',
+  privacy: 'Privacy Policy — Kizuna Youth Project',
+  cookies: 'Cookie Policy — Kizuna Youth Project',
 }
 
 /** The path below the deployment base (`/` locally, `/<repo>/` on Pages). */
@@ -14,6 +16,8 @@ export function currentRoute(): Route {
 
   if (relative === 'services') return 'services'
   if (relative === 'workshop') return 'workshop'
+  if (relative === 'privacy') return 'privacy'
+  if (relative === 'cookies') return 'cookies'
   return 'home'
 }
 

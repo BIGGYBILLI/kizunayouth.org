@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 
 import { ContactsEditor } from '../components/admin/ContactsEditor'
+import { postJson, putJson, requestJson } from '../lib/api'
 import { Button, TextInput } from '../components/admin/Fields'
 import { FaqEditor } from '../components/admin/FaqEditor'
 import { PeopleEditor } from '../components/admin/PeopleEditor'
 import { defaultContent, normalizeContent, type SiteContent } from '../lib/contentTypes'
 
-type Status = 'checking' | 'signed-out' | 'signed-in'
+type Status = 'checking' | 'signed-out' | 'signed-in' | 'error'
 type Tab = 'people' | 'faq' | 'contacts'
 
 const TABS: { id: Tab; label: string; jp: string }[] = [
@@ -25,23 +26,10 @@ function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
     event.preventDefault()
     setBusy(true)
     setError(null)
-    try {
-      const res = await fetch('/api/admin/login', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ email, password }),
-      })
-      const data = (await res.json().catch(() => ({}))) as { error?: string }
-      if (!res.ok) {
-        setError(data.error ?? 'Sign-in failed. Please try again.')
-        return
-      }
-      onSignedIn()
-    } catch {
-      setError('We could not reach the server. Check your connection and try again.')
-    } finally {
-      setBusy(false)
-    }
+    const result = await postJson('/api/admin/login', { email, password })
+    if (result.ok) onSignedIn()
+    else setError(result.error)
+    setBusy(false)
   }
 
   return (
@@ -90,6 +78,28 @@ function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
   )
 }
 
+/** Shown when the editor loads but the server cannot answer, so the owner sees
+ *  what actually failed instead of a bare sign-in form. */
+function LoadError({ message, onRetry, onSignIn }: { message: string; onRetry: () => void; onSignIn: () => void }) {
+  return (
+    <div className="mx-auto flex min-h-[70svh] w-full max-w-[460px] flex-col justify-center px-5">
+      <div className="rounded-[var(--radius-card)] border border-line bg-surface-raised p-6 sm:p-8">
+        <p className="caps text-vermilion">Admin</p>
+        <h1 className="serif mt-3 text-[1.85rem] leading-tight">The editor could not load.</h1>
+        <p role="alert" className="mt-3 text-sm leading-relaxed text-muted">
+          {message}
+        </p>
+        <div className="mt-6 flex flex-wrap gap-3">
+          <Button variant="primary" onClick={onRetry}>
+            Try again
+          </Button>
+          <Button onClick={onSignIn}>Sign in again</Button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function Admin() {
   const [status, setStatus] = useState<Status>('checking')
   const [draft, setDraft] = useState<SiteContent>(defaultContent)
@@ -110,33 +120,39 @@ export function Admin() {
   }, [])
 
   const loadContent = useCallback(async () => {
-    try {
-      const res = await fetch('/api/admin/content', { headers: { accept: 'application/json' } })
-      if (!res.ok) {
+    setStatus((current) => (current === 'signed-in' ? current : 'checking'))
+    const result = await requestJson<{ content?: unknown }>('/api/admin/content')
+    if (!result.ok) {
+      if (result.status === 401) {
         setStatus('signed-out')
         return
       }
-      const data = (await res.json()) as { content?: unknown }
-      const next = normalizeContent(data.content)
-      setDraft(next)
-      setSaved(next)
-      setStatus('signed-in')
-    } catch {
-      setStatus('signed-out')
+      setMessage({ tone: 'bad', text: result.error })
+      setStatus('error')
+      return
     }
+    const next = normalizeContent(result.data.content)
+    setDraft(next)
+    setSaved(next)
+    setMessage(null)
+    setStatus('signed-in')
   }, [])
 
   useEffect(() => {
     let alive = true
-    fetch('/api/admin/session', { headers: { accept: 'application/json' } })
-      .then((res) => {
-        if (!alive) return
-        if (res.ok) loadContent()
-        else setStatus('signed-out')
-      })
-      .catch(() => {
-        if (alive) setStatus('signed-out')
-      })
+    requestJson('/api/admin/session').then((result) => {
+      if (!alive) return
+      if (result.ok) {
+        loadContent()
+        return
+      }
+      if (result.status === 401) {
+        setStatus('signed-out')
+        return
+      }
+      setMessage({ tone: 'bad', text: result.error })
+      setStatus('error')
+    })
     return () => {
       alive = false
     }
@@ -157,30 +173,26 @@ export function Admin() {
   async function save() {
     setBusy(true)
     setMessage(null)
-    try {
-      const res = await fetch('/api/admin/content', {
-        method: 'PUT',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ content: draft }),
+    const result = await putJson<{ content?: unknown }>('/api/admin/content', { content: draft })
+    setBusy(false)
+    if (!result.ok) {
+      // A lapsed session is the one failure worth naming precisely: the fix is
+      // to sign in again, not to retry the save.
+      setMessage({
+        tone: 'bad',
+        text: result.status === 401 ? 'Your session expired. Sign in again, then save.' : result.error,
       })
-      const data = (await res.json().catch(() => ({}))) as { content?: unknown; error?: string }
-      if (!res.ok) {
-        setMessage({ tone: 'bad', text: data.error ?? 'Could not save. Please try again.' })
-        return
-      }
-      const next = normalizeContent(data.content ?? draft)
-      setDraft(next)
-      setSaved(next)
-      setMessage({ tone: 'ok', text: 'Saved. The public page shows these changes now.' })
-    } catch {
-      setMessage({ tone: 'bad', text: 'We could not reach the server. Check your connection and try again.' })
-    } finally {
-      setBusy(false)
+      if (result.status === 401) setStatus('signed-out')
+      return
     }
+    const next = normalizeContent(result.data.content ?? draft)
+    setDraft(next)
+    setSaved(next)
+    setMessage({ tone: 'ok', text: 'Saved. The public page shows these changes now.' })
   }
 
   async function signOut() {
-    await fetch('/api/admin/logout', { method: 'POST' }).catch(() => undefined)
+    await requestJson('/api/admin/logout', { method: 'POST' })
     setStatus('signed-out')
     setDraft(defaultContent())
     setSaved(defaultContent())
@@ -191,6 +203,15 @@ export function Admin() {
       <div className="min-h-screen bg-surface text-ink">
         {status === 'checking' ? (
           <p className="grid min-h-screen place-items-center text-sm text-muted">Checking your session…</p>
+        ) : status === 'error' ? (
+          <LoadError
+            message={message?.text ?? 'We could not reach the server.'}
+            onRetry={loadContent}
+            onSignIn={() => {
+              setMessage(null)
+              setStatus('signed-out')
+            }}
+          />
         ) : (
           <SignIn onSignedIn={loadContent} />
         )}
