@@ -43,7 +43,12 @@ with `fileURLToPath` rather than a raw URL path.
 Pushing to `main` deploys the static client to GitHub Pages at
 <https://biggybilli.github.io/kizunayouth.org/> via
 `.github/workflows/pages.yml`. Pages serves files only, so the editor, the content
-API and portrait uploads return 404 there; those need the Worker on Cloudflare.
+API and portrait uploads do not work there.
+
+The Worker is live at <https://creative-agency.kizunayouth.workers.dev>, and that
+is where editing happens:
+<https://creative-agency.kizunayouth.workers.dev/kizuna-studio-8f2c4b/>. It is a
+different origin from the github.io copy, so the two never share a session.
 
 ## Deploy the Worker
 
@@ -136,9 +141,12 @@ real path does the browser fetch the editor code at all (it is a lazy chunk in
   `ADMIN_PASSWORD`. There is no built-in default secret: sign-in returns 503
   rather than issue a cookie anyone could forge.
 - The page stays out of search: nothing links to it, the Worker sends `noindex`
-  and `no-store` on the editor path, and it is not listed in `public/robots.txt`
-  (naming a secret path there would publish it). Every API behind it answers 401
-  without the session cookie.
+  on the editor path, and it is not listed in `public/robots.txt` (naming a secret
+  path there would publish it). Every API behind it answers 401 without the
+  session cookie, and those answers are `no-store`. The editor's HTML is the same
+  static shell the public homepage uses, and Cloudflare's asset layer stamps its
+  own `max-age=0, must-revalidate` on it, so it can be stored but never reused
+  without revalidation; the shell carries no content or session data.
 
 ## Safety, limits and caching
 
@@ -164,8 +172,9 @@ Everything that can be limited is, and the limits live in `src/worker/index.ts`.
   and the admin separates "session expired" from "server unreachable" with a
   retry button.
 - **Headers.** `nosniff`, `DENY` framing, a referrer policy and a permissions
-  policy on every response; `no-store` and `noindex` on admin responses; uploaded
-  media served with `default-src 'none'; sandbox`.
+  policy on every response; `no-store` and `noindex` on the admin API (the editor
+  HTML gets `noindex`, plus the asset layer's `must-revalidate`); uploaded media
+  served with `default-src 'none'; sandbox`.
 - **Secrets.** `.dev.vars` and `.env*` are git-ignored, the build strips env
   files from `dist`, and `scripts/postbuild.mjs` fails the build if an API key,
   token, private key or env assignment ever reaches the output. No third-party
