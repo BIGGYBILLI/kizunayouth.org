@@ -40,15 +40,17 @@ with `fileURLToPath` rather than a raw URL path.
 
 ## Live site
 
-Pushing to `main` deploys the static client to GitHub Pages at
-<https://biggybilli.github.io/kizunayouth.org/> via
-`.github/workflows/pages.yml`. Pages serves files only, so the editor, the content
-API and portrait uploads do not work there.
+The Worker serves the whole site: <https://creative-agency.kizunayouth.workers.dev>.
+The public pages live at `/`, `/guidance/`, `/team/`, `/services/`, `/workshop/`,
+`/privacy/` and `/cookies/`, and every one of them answers 200 — the single-page
+fallback is a real 200, not a 404 with an app shell. The editor is at
+`/kizuna-studio-8f2c4b/` on the same origin, so a signed-in session and the
+content API share cookies.
 
-The Worker is live at <https://creative-agency.kizunayouth.workers.dev>, and that
-is where editing happens:
-<https://creative-agency.kizunayouth.workers.dev/kizuna-studio-8f2c4b/>. It is a
-different origin from the github.io copy, so the two never share a session.
+GitHub Pages is retired and `.github/workflows/pages.yml` is gone. The old
+`biggybilli.github.io/kizunayouth.org` copy keeps answering until it is unpublished
+in the repository's Settings → Pages, but it is a plain file host: deep links come
+back 404 and nothing there can sign in. Unpublish it so there is one address.
 
 ## Deploy the Worker
 
@@ -85,9 +87,10 @@ Everything here is one-time setup except the last command.
    `wrangler deploy`.
 
 The Worker serves on `https://creative-agency.<subdomain>.workers.dev`, and the
-editor lives at `/kizuna-studio-8f2c4b/` on that host. No custom domain or route
-is configured yet, so the GitHub Pages address stays read-only until
-`kizunayouth.org` is pointed at this Worker.
+editor lives at `/kizuna-studio-8f2c4b/` on that host. No custom domain is
+attached yet: to use `kizunayouth.org`, add the zone to the Cloudflare account and
+give the Worker a custom domain (or a route) in `wrangler.jsonc`, then deploy
+again.
 
 ## Edit it
 
