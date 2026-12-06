@@ -76,3 +76,4 @@ in `ADMIN_PASSWORD`.
   the R2 bucket bound as `FILES`. Without those bindings the site renders the
   content it ships with and the admin cannot save.
 - Change `ADMIN_EMAIL` to point the admin at a different address.
+- 
