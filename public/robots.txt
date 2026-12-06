@@ -1,7 +1,7 @@
 User-agent: *
 Allow: /
-Disallow: /admin
 Disallow: /api/
 
-# The admin editor is private: it signs in with a password, is excluded from
-# search results with a noindex header, and is never linked from the site.
+# The editor is private: it lives at a path only its owner knows, signs in with
+# a password, and is excluded from search results with a noindex header. Its
+# path is not listed here, because robots.txt is public.

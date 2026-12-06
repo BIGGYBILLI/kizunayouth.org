@@ -1,5 +1,5 @@
 # Builds the static client and publishes it to GitHub Pages.
-# Pages serves files only: the content API, /admin and portrait uploads live in
+# Pages serves files only: the content API, the private editor and portrait uploads live in
 # the Cloudflare Worker and are not part of this deployment.
 name: Deploy to GitHub Pages
 

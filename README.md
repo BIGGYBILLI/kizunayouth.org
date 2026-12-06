@@ -42,7 +42,7 @@ with `fileURLToPath` rather than a raw URL path.
 
 Pushing to `main` deploys the static client to GitHub Pages at
 <https://biggybilli.github.io/kizunayouth.org/> via
-`.github/workflows/pages.yml`. Pages serves files only, so `/admin`, the content
+`.github/workflows/pages.yml`. Pages serves files only, so the editor, the content
 API and portrait uploads return 404 there; those need the Worker on Cloudflare.
 
 ## Edit it
@@ -69,10 +69,23 @@ API and portrait uploads return 404 there; those need the Worker on Cloudflare.
 
 ## Admin
 
-`/admin` is the private editor for the people (photos, names, English and
-Japanese titles, tags, descriptions and quotes), the FAQ and the contact links.
-Sign-in is limited to one account, `husainarib57@gmail.com`, plus the password
-in `ADMIN_PASSWORD`.
+The editor is at `/<ADMIN_SEGMENT>/` — the path in `src/lib/adminPath.ts`
+(currently `/kizuna-studio-8f2c4b/`). It edits the people (photos, names,
+English and Japanese titles, tags, descriptions and quotes), the FAQ and the
+contact links. Sign-in is limited to one account, `husainarib57@gmail.com`, plus
+the password in `ADMIN_PASSWORD`.
+
+`/admin` deliberately does nothing: it renders the ordinary site like any other
+unknown path, so a stranger who guesses it sees nothing unusual. Only on the
+real path does the browser fetch the editor code at all (it is a lazy chunk in
+`src/main.tsx`).
+
+- **To move the door:** edit `ADMIN_SEGMENT` in `src/lib/adminPath.ts` and
+  rebuild. The client and the Worker both read that one constant.
+- **Keep it honest:** this hides the entrance, it is not the lock. The bundle is
+  public, so anyone who reads it can find the path. The password, the 401 on
+  every admin API route, the rate limit and the signed session cookie are what
+  actually protect the content.
 
 - Locally the password lives in `.dev.vars`, which is git-ignored. In production
   set it as a secret instead: `wrangler secret put ADMIN_PASSWORD`.
@@ -83,10 +96,10 @@ in `ADMIN_PASSWORD`.
 - Session cookies are signed with `ADMIN_SESSION_SECRET`, which falls back to
   `ADMIN_PASSWORD`. There is no built-in default secret: sign-in returns 503
   rather than issue a cookie anyone could forge.
-- The page is hidden in practice: nothing links to `/admin`, `public/robots.txt`
-  disallows it, the Worker sends `noindex` and `no-store`, and the editor shows
-  nothing but a sign-in form — every API behind it answers 401 without the
-  session cookie.
+- The page stays out of search: nothing links to it, the Worker sends `noindex`
+  and `no-store` on the editor path, and it is not listed in `public/robots.txt`
+  (naming a secret path there would publish it). Every API behind it answers 401
+  without the session cookie.
 
 ## Safety, limits and caching
 

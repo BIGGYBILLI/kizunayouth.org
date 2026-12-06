@@ -1,6 +1,7 @@
 import { Hono, type Context } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 
+import { isAdminPath } from '../lib/adminPath'
 import { defaultContent, normalizeContent } from '../lib/contentTypes'
 
 // The Worker in front of the static site. It serves the editable content
@@ -286,7 +287,7 @@ app.use('*', async (c, next) => {
     ['x-frame-options', 'DENY'],
     ['permissions-policy', 'camera=(), microphone=(), geolocation=()'],
   ]
-  if (path === '/admin' || path.startsWith('/admin/') || path.startsWith('/api/admin')) {
+  if (isAdminPath(path) || path.startsWith('/api/admin')) {
     wanted.push(['x-robots-tag', 'noindex, nofollow'], ['cache-control', 'no-store'])
   }
 
