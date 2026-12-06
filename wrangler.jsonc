@@ -8,9 +8,13 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": true
   },
-  // Site content (people, FAQ, contacts) and uploaded portraits. Locally these
-  // are emulated under .wrangler/state; on Cloudflare they are created with
-  // `wrangler d1 create` / `wrangler r2 bucket create` and bound here.
+    "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "kizuna-content",
+      "database_id": "f143fae0-7307-4f23-8f89-1a10749cd497"
+    }
+  ],
   "d1_databases": [
     {
       "binding": "DB",
