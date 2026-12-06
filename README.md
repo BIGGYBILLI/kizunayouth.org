@@ -45,6 +45,45 @@ Pushing to `main` deploys the static client to GitHub Pages at
 `.github/workflows/pages.yml`. Pages serves files only, so the editor, the content
 API and portrait uploads return 404 there; those need the Worker on Cloudflare.
 
+## Deploy the Worker
+
+Everything here is one-time setup except the last command.
+
+1. **Sign in.** `bunx wrangler login`, or export `CLOUDFLARE_API_TOKEN` on a machine
+   with no browser. Check with `bunx wrangler whoami`.
+2. **Bindings.** `wrangler.jsonc` already declares them, but they have to exist in
+   the account you deploy into:
+
+   | Binding | Type | Name |
+   | --- | --- | --- |
+   | `DB` | D1 | `kizuna-content` (`f143fae0-7307-4f23-8f89-1a10749cd497`) |
+   | `FILES` | R2 | `kizuna-media` |
+   | `ASSETS` | static client | `dist/client` |
+
+   For a fresh account run `bunx wrangler d1 create kizuna-content` and
+   `bunx wrangler r2 bucket create kizuna-media`, then paste the D1
+   `database_id` into `wrangler.jsonc`. There is no migration to run: the Worker
+   creates `site_content` and `rate_limits` itself on first use.
+3. **Secrets.** These are never committed. `wrangler secret put` prompts for the
+   value, so it stays out of shell history and out of this repo.
+
+   ```sh
+   bunx wrangler secret put ADMIN_EMAIL           # husainarib57@gmail.com
+   bunx wrangler secret put ADMIN_PASSWORD        # the editor password
+   bunx wrangler secret put ADMIN_SESSION_SECRET  # openssl rand -hex 32
+   ```
+
+   `ADMIN_SESSION_SECRET` is optional, but without it cookies are signed with
+   `ADMIN_PASSWORD`, so changing the password signs the owner out. Optional plain
+   variable: `UPLOADS_PER_DAY` (default 40).
+4. **Deploy.** `bun run deploy` — builds the client and the Worker, then runs
+   `wrangler deploy`.
+
+The Worker serves on `https://creative-agency.<subdomain>.workers.dev`, and the
+editor lives at `/kizuna-studio-8f2c4b/` on that host. No custom domain or route
+is configured yet, so the GitHub Pages address stays read-only until
+`kizunayouth.org` is pointed at this Worker.
+
 ## Edit it
 
 - **`src/data.ts` holds every string, link and team entry.** Start there.
