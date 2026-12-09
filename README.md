@@ -43,9 +43,10 @@ with `fileURLToPath` rather than a raw URL path.
 The Worker serves the whole site: <https://creative-agency.kizunayouth.workers.dev>.
 The public pages live at `/`, `/guidance/`, `/team/`, `/services/`, `/workshop/`,
 `/privacy/` and `/cookies/`, and every one of them answers 200 — the single-page
-fallback is a real 200, not a 404 with an app shell. The editor is at
-`/kizuna-studio-8f2c4b/` on the same origin, so a signed-in session and the
-content API share cookies.
+fallback is a real 200, not a 404 with an app shell. The editor is at a private
+path on the same origin, so a signed-in session and the content API share
+cookies. That path is not written in this repository: the owner keeps it in
+`.admin-path.local`, which git ignores.
 
 GitHub Pages is retired and `.github/workflows/pages.yml` is gone. The old
 `biggybilli.github.io/kizunayouth.org` copy keeps answering until it is unpublished
@@ -75,7 +76,7 @@ Everything here is one-time setup except the last command.
    value, so it stays out of shell history and out of this repo.
 
    ```sh
-   bunx wrangler secret put ADMIN_EMAIL           # husainarib57@gmail.com
+   bunx wrangler secret put ADMIN_EMAIL           # the owner's address
    bunx wrangler secret put ADMIN_PASSWORD        # the editor password
    bunx wrangler secret put ADMIN_SESSION_SECRET  # openssl rand -hex 32
    ```
@@ -87,7 +88,7 @@ Everything here is one-time setup except the last command.
    `wrangler deploy`.
 
 The Worker serves on `https://creative-agency.<subdomain>.workers.dev`, and the
-editor lives at `/kizuna-studio-8f2c4b/` on that host. No custom domain is
+editor lives at its private path on that host. No custom domain is
 attached yet: to use `kizunayouth.org`, add the zone to the Cloudflare account and
 give the Worker a custom domain (or a route) in `wrangler.jsonc`, then deploy
 again.
@@ -116,23 +117,29 @@ again.
 
 ## Admin
 
-The editor is at `/<ADMIN_SEGMENT>/` — the path in `src/lib/adminPath.ts`
-(currently `/kizuna-studio-8f2c4b/`). It edits the people (photos, names,
+The editor is at a private path that this repository does not name.
+`src/lib/adminPath.ts` holds only a short hash of it, so neither the source nor
+the published JavaScript spells the door out; the owner keeps the address in
+`.admin-path.local`, which git ignores. It edits the people (photos, names,
 English and Japanese titles, tags, descriptions and quotes), the FAQ and the
-contact links. Sign-in is limited to one account, `husainarib57@gmail.com`, plus
-the password in `ADMIN_PASSWORD`.
+contact links. Sign-in is limited to the address in `ADMIN_EMAIL` plus the
+password in `ADMIN_PASSWORD`.
 
 `/admin` deliberately does nothing: it renders the ordinary site like any other
 unknown path, so a stranger who guesses it sees nothing unusual. Only on the
 real path does the browser fetch the editor code at all (it is a lazy chunk in
 `src/main.tsx`).
 
-- **To move the door:** edit `ADMIN_SEGMENT` in `src/lib/adminPath.ts` and
-  rebuild. The client and the Worker both read that one constant.
-- **Keep it honest:** this hides the entrance, it is not the lock. The bundle is
-  public, so anyone who reads it can find the path. The password, the 401 on
-  every admin API route, the rate limit and the signed session cookie are what
-  actually protect the content.
+- **To move the door:** pick a new path, run `bun run admin:hash <new-path>` and
+  paste the number into `ADMIN_PATH_HASH` in `src/lib/adminPath.ts`, then rebuild
+  and deploy. The client and the Worker both read that one value.
+- **Keep it honest:** this hides the entrance, it is not the lock. The password,
+  the 401 on every admin API route, the rate limit and the signed session cookie
+  are what actually protect the content.
+- **Never commit the address itself.** No password, email address or editor path
+  belongs in a tracked file. `.admin-path.local` and `.dev.vars` are ignored;
+  `scripts/postbuild.mjs` stops the build if an assignment or a key reaches the
+  output.
 
 - Locally the password lives in `.dev.vars`, which is git-ignored. In production
   set it as a secret instead: `wrangler secret put ADMIN_PASSWORD`.

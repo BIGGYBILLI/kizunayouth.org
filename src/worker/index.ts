@@ -26,7 +26,6 @@ type Env = {
 
 type Bindings = { Bindings: Env }
 
-const ADMIN_EMAIL_FALLBACK = 'husainarib57@gmail.com'
 const COOKIE_NAME = 'kizuna_admin'
 /** Signing in lasts this long without activity. Every authenticated request
  *  renews the window, and the editor shows the minutes that are left. */
@@ -91,8 +90,9 @@ function fromB64url(value: string): string {
   return atob(value.replace(/-/g, '+').replace(/_/g, '/'))
 }
 
+/** No built-in address: without the `ADMIN_EMAIL` secret nobody signs in. */
 function adminEmail(env: Env): string {
-  return (env.ADMIN_EMAIL || ADMIN_EMAIL_FALLBACK).trim().toLowerCase()
+  return (env.ADMIN_EMAIL || '').trim().toLowerCase()
 }
 
 /** Sessions are signed with a real secret or not at all: a public fallback
@@ -380,8 +380,8 @@ app.get('/api/content', async (c) => {
 app.post('/api/admin/login', async (c) => {
   if (!sameOrigin(c)) return c.json({ error: 'Blocked request.' }, 403)
   if (await overLimit(c, 'login', LIMITS.login)) return tooMany(c)
-  if (!c.env.ADMIN_PASSWORD || !sessionSecret(c.env)) {
-    return c.json({ error: 'Admin sign-in is not configured. Set the ADMIN_PASSWORD secret first.' }, 503)
+  if (!c.env.ADMIN_EMAIL || !c.env.ADMIN_PASSWORD || !sessionSecret(c.env)) {
+    return c.json({ error: 'Admin sign-in is not configured. Set the ADMIN_EMAIL and ADMIN_PASSWORD secrets first.' }, 503)
   }
 
   const body = (await c.req.json().catch(() => null)) as { email?: unknown; password?: unknown } | null
