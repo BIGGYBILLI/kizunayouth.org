@@ -7,7 +7,7 @@ The home page is one long editorial page in washi cream, moss green and
 vermilion:
 
 - **Hero** — the promise of the project in a quiet proof panel: three countries,
-  twenty volunteers in India, two partner schools, and the Sakura Quest 2026
+  twenty volunteers worldwide, two partner schools, and the Sakura Quest 2026
   interpretation work. It links straight to the workshop page.
 - **Services** (`services/`) — the seven one-to-one student services, the visa
   refund promise and how to get started.

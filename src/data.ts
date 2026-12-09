@@ -52,8 +52,8 @@ export const HERO_PANEL = {
   jp: '日本と世界 — Japan and the world',
   stats: [
     { value: '3', label: 'Countries', note: 'India, the Philippines and Bangladesh. Brunei has just begun.' },
-    { value: '20', label: 'Volunteers in India', note: 'Students teaching students, in their own classrooms.' },
-    { value: '2', label: 'Partner schools', note: 'Two-day workshops in Araria, Bihar — each with a certificate of appreciation.' },
+    { value: '20', label: 'Volunteers worldwide', note: 'Students teaching students, in their own classrooms.' },
+    { value: '2', label: 'Partner schools', note: 'Two-day workshops in several states — each with a certificate of appreciation.' },
   ],
   footnote: {
     label: 'Sakura Quest 2026',
@@ -509,7 +509,7 @@ export const WORKSHOP_PAGE = {
     { key: 'Free', body: 'No cost to your school or your students.' },
     { key: '1–2 days', body: 'Or a 45-minute taster to start.' },
     { key: 'Online or in person', body: 'We adapt to what suits your school.' },
-    { key: 'Class 8–12', body: 'Pitched at secondary students, adjusted to your group.' },
+    { key: 'Class 8–12', body: 'For students in classes 8 to 12. Open to everyone, and adjusted to your group.' },
   ],
   cta: { label: 'Request a workshop', href: '#request' },
   letter: {
@@ -518,7 +518,7 @@ export const WORKSHOP_PAGE = {
     paragraphs: [
       'Many of your students are already curious about Japan: its language, its food, its technology, its culture. Some quietly dream of studying or working there one day. But they rarely know where to begin, and there is often no one around who can tell them.',
       'Kizuna Youth Project exists to change that. We are a student-led team: our founders learned Japanese on their own, applied on their own, and were accepted to Japanese universities with scholarships. Now we teach what we learned to other students, for free.',
-      'We would like to hold a workshop at your school. It costs your school nothing, takes one or two days — or just 45 minutes as a first taster — and gives students a clear, honest picture of Japan and the real routes to get there.',
+      'We would like to hold a workshop at your school. It costs your school nothing, takes one or two days — or just 45 minutes as a first taster — and gives students a clear, honest picture of Japan and the real routes to get there. It is open to students from class 8 to class 12, and everyone is welcome.',
     ],
     signoff: [
       { name: 'Md Shadur Rahman (Haru)', role: 'Founder, Kizuna Youth Project' },
@@ -651,10 +651,10 @@ export const WORKSHOP_PAGE = {
   work: {
     eyebrow: 'Our work so far',
     title: 'Already in classrooms.',
-    intro: 'We have run two-day workshops at schools in Araria, Bihar. Both schools issued certificates of appreciation.',
+    intro: 'We have run two-day workshops at schools in several states. Each school issued a certificate of appreciation.',
     workshops: [
-      { title: 'Two-day school workshop', place: 'Araria, Bihar', when: '29–30 May 2026', note: 'Certificate of appreciation issued' },
-      { title: 'Two-day school workshop', place: 'Araria, Bihar', when: '3 and 6 August 2026', note: 'Certificate of appreciation issued' },
+      { title: 'Two-day school workshop', place: 'Workshops done in several states', when: '29–30 May 2026', note: 'Certificate of appreciation issued' },
+      { title: 'Two-day school workshop', place: 'Workshops done in several states', when: '3 and 6 August 2026', note: 'Certificate of appreciation issued' },
     ],
     sakura: {
       title: 'Sakura Quest 2026',
@@ -666,7 +666,7 @@ export const WORKSHOP_PAGE = {
     },
     reach: {
       title: 'A growing team, and a growing reach',
-      body: 'Kizuna started in India and is now beginning activities in the Philippines and Bangladesh, and has started operating in Brunei. In India we work with around 20 volunteers.',
+      body: 'Kizuna started in India and is now beginning activities in the Philippines and Bangladesh, and has started operating in Brunei. We work with around 20 volunteers worldwide.',
       people: [
         { name: 'Md Shadur Rahman (Haru)', role: 'Founder', note: 'Japanese at N2 level. Japanese and English interpreter. Teaches Japanese and English.' },
         { name: 'Areen Joy Lahari', role: 'Co-founder', note: 'JLPT N3 certified. Took part in the Japan Youth Summit. Travelled to Japan at 17. Interpreted live at Sakura Quest 2026.' },

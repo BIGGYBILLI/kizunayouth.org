@@ -28,7 +28,10 @@ type Bindings = { Bindings: Env }
 
 const ADMIN_EMAIL_FALLBACK = 'husainarib57@gmail.com'
 const COOKIE_NAME = 'kizuna_admin'
-const SESSION_DAYS = 7
+/** Signing in lasts this long without activity. Every authenticated request
+ *  renews the window, and the editor shows the minutes that are left. */
+const SESSION_MINUTES = 30
+const SESSION_MS = SESSION_MINUTES * 60_000
 /** 4 MB: the browser downscales and re-encodes portraits before upload, so a
  *  legitimate photo lands far below this. */
 const MAX_UPLOAD_BYTES = 4 * 1024 * 1024
@@ -101,7 +104,7 @@ function sessionSecret(env: Env): string | null {
 async function createToken(env: Env, email: string): Promise<string | null> {
   const secret = sessionSecret(env)
   if (!secret) return null
-  const payload = b64url(JSON.stringify({ e: email, x: Date.now() + SESSION_DAYS * 86_400_000 }))
+  const payload = b64url(JSON.stringify({ e: email, x: Date.now() + SESSION_MS }))
   return `${payload}.${await hmacHex(secret, payload)}`
 }
 
@@ -309,6 +312,36 @@ app.use('*', async (c, next) => {
   }
 })
 
+// A signed-in editor keeps only the time it uses: an authenticated request that
+// succeeds renews the cookie for another 30 minutes. Without that, a tab left
+// open for days would stay signed in, which is exactly what this prevents.
+app.use('/api/admin/*', async (c, next) => {
+  const token = getCookie(c, COOKIE_NAME)
+  await next()
+
+  if (!token || c.res.status !== 200) return
+  const path = new URL(c.req.url).pathname
+  if (path.endsWith('/login') || path.endsWith('/logout')) return
+
+  const email = await readSession(c.env, token)
+  if (!email) return
+  const fresh = await createToken(c.env, email)
+  if (!fresh) return
+
+  try {
+    setCookie(c, COOKIE_NAME, fresh, {
+      httpOnly: true,
+      sameSite: 'Strict',
+      path: '/',
+      secure: new URL(c.req.url).protocol === 'https:',
+      maxAge: SESSION_MINUTES * 60,
+    })
+  } catch {
+    // A response that already left cannot take the new cookie; the old one
+    // simply runs out at its own time.
+  }
+})
+
 /* ──────────────────────────────── routes ───────────────────────────────── */
 
 app.get('/api/health', (c) => c.json({ ok: true }))
@@ -369,7 +402,7 @@ app.post('/api/admin/login', async (c) => {
     sameSite: 'Strict',
     path: '/',
     secure: new URL(c.req.url).protocol === 'https:',
-    maxAge: SESSION_DAYS * 86_400,
+    maxAge: SESSION_MINUTES * 60,
   })
   return c.json({ email })
 })

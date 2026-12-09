@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 
 import { ContactsEditor } from '../components/admin/ContactsEditor'
 import { postJson, putJson, requestJson } from '../lib/api'
@@ -10,13 +10,20 @@ import { defaultContent, normalizeContent, type SiteContent } from '../lib/conte
 type Status = 'checking' | 'signed-out' | 'signed-in' | 'error'
 type Tab = 'people' | 'faq' | 'contacts'
 
+/** The editor signs itself out after this long without activity. The Worker
+ *  enforces the same window on the cookie, so the page cannot outlive it. */
+const SESSION_MINUTES = 30
+const SESSION_MS = SESSION_MINUTES * 60_000
+/** How often the page tells the Worker it is still in use, at most. */
+const SESSION_PING_MS = 4 * 60_000
+
 const TABS: { id: Tab; label: string; jp: string }[] = [
   { id: 'people', label: 'The people', jp: '仲間' },
   { id: 'faq', label: 'FAQ', jp: '質問' },
   { id: 'contacts', label: 'Contacts', jp: '連絡' },
 ]
 
-function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
+function SignIn({ onSignedIn, notice }: { onSignedIn: () => void; notice?: string | null }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -40,6 +47,12 @@ function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
         <p className="mt-3 text-sm leading-relaxed text-muted">
           Only the Kizuna administrator account can sign in here. Everything else on the site is public.
         </p>
+
+        {notice && (
+          <p role="status" className="mt-4 rounded-lg border border-moss/40 bg-moss-soft px-3 py-2 text-sm text-ink">
+            {notice}
+          </p>
+        )}
 
         <div className="mt-7 space-y-4">
           <TextInput
@@ -107,6 +120,10 @@ export function Admin() {
   const [tab, setTab] = useState<Tab>('people')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ tone: 'ok' | 'bad'; text: string } | null>(null)
+  const [minutesLeft, setMinutesLeft] = useState(SESSION_MINUTES)
+  const [timedOut, setTimedOut] = useState(false)
+  const deadline = useRef(Date.now() + SESSION_MS)
+  const lastPing = useRef(Date.now())
 
   useEffect(() => {
     document.title = 'Admin · Kizuna Youth Project'
@@ -135,8 +152,53 @@ export function Admin() {
     setDraft(next)
     setSaved(next)
     setMessage(null)
+    setTimedOut(false)
+    setMinutesLeft(SESSION_MINUTES)
     setStatus('signed-in')
   }, [])
+
+  const signOut = useCallback(async (reason: 'manual' | 'timeout' = 'manual') => {
+    await requestJson('/api/admin/logout', { method: 'POST' })
+    setStatus('signed-out')
+    setDraft(defaultContent())
+    setSaved(defaultContent())
+    setMessage(null)
+    setTimedOut(reason === 'timeout')
+  }, [])
+
+  // The idle timer. Any typing, clicking, scrolling or key press restarts it;
+  // when it runs out the page signs out on its own and says why.
+  useEffect(() => {
+    if (status !== 'signed-in') return
+
+    deadline.current = Date.now() + SESSION_MS
+    lastPing.current = Date.now()
+    setMinutesLeft(SESSION_MINUTES)
+
+    const onActivity = () => {
+      deadline.current = Date.now() + SESSION_MS
+      if (Date.now() - lastPing.current < SESSION_PING_MS) return
+      lastPing.current = Date.now()
+      void requestJson('/api/admin/session').then((result) => {
+        if (result.ok || result.status !== 401) return
+        void signOut('timeout')
+      })
+    }
+
+    const events = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const
+    for (const name of events) window.addEventListener(name, onActivity, { passive: true })
+
+    const tick = window.setInterval(() => {
+      const left = deadline.current - Date.now()
+      setMinutesLeft(Math.max(0, Math.ceil(left / 60_000)))
+      if (left <= 0) void signOut('timeout')
+    }, 15_000)
+
+    return () => {
+      for (const name of events) window.removeEventListener(name, onActivity)
+      window.clearInterval(tick)
+    }
+  }, [status, signOut])
 
   useEffect(() => {
     let alive = true
@@ -191,13 +253,6 @@ export function Admin() {
     setMessage({ tone: 'ok', text: 'Saved. The public page shows these changes now.' })
   }
 
-  async function signOut() {
-    await requestJson('/api/admin/logout', { method: 'POST' })
-    setStatus('signed-out')
-    setDraft(defaultContent())
-    setSaved(defaultContent())
-  }
-
   if (status !== 'signed-in') {
     return (
       <div className="min-h-screen bg-surface text-ink">
@@ -213,7 +268,14 @@ export function Admin() {
             }}
           />
         ) : (
-          <SignIn onSignedIn={loadContent} />
+          <SignIn
+            onSignedIn={loadContent}
+            notice={
+              timedOut
+                ? `You were signed out after ${SESSION_MINUTES} minutes without activity. Sign in again to keep editing.`
+                : null
+            }
+          />
         )}
       </div>
     )
@@ -239,13 +301,16 @@ export function Admin() {
             </div>
           </div>
           <div className="flex items-center gap-2 sm:gap-3">
+            <p className="caps hidden text-[0.52rem] text-muted sm:block" aria-live="polite">
+              Signs out in {minutesLeft} min
+            </p>
             <a
               href="/"
               className="hidden rounded-full border border-line-strong px-4 py-2 text-[0.82rem] hover:border-moss hover:text-moss sm:inline-flex"
             >
               View site ↗
             </a>
-            <Button onClick={signOut}>Sign out</Button>
+            <Button onClick={() => void signOut()}>Sign out</Button>
           </div>
         </div>
       </header>
@@ -254,7 +319,8 @@ export function Admin() {
         <h1 className="serif text-[clamp(1.9rem,3.4vw,2.5rem)] leading-tight">Make the changes you need.</h1>
         <p className="mt-2 max-w-[46rem] text-sm leading-relaxed text-muted">
           Edit the people, their titles and quotes, the questions and the contact links. Press save when you are done and
-          the public page updates straight away.
+          the public page updates straight away. For safety the editor signs out on its own after {SESSION_MINUTES}{' '}
+          minutes without activity.
         </p>
 
         <nav aria-label="Admin sections" className="mt-7 flex flex-wrap gap-2 border-b border-line pb-0">

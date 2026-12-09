@@ -601,7 +601,7 @@ function RequestForm() {
                   value={values.city}
                   onChange={set('city')}
                   error={errors.city}
-                  placeholder="e.g. Araria, Bihar"
+                  placeholder="e.g. your city and state"
                   autoComplete="address-level2"
                   required
                 />
